@@ -1,0 +1,30 @@
+name: Job alerts
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "7 4,8,12,16 * * *"
+permissions:
+  contents: write
+concurrency:
+  group: job-alerts
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install -q --break-system-packages requests beautifulsoup4
+      - run: python3 bot.py
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      - name: Remember what was already sent
+        if: always()
+        run: |
+          [ -f state.json ] || exit 0
+          git config user.name "job-bot"
+          git config user.email "job-bot@users.noreply.github.com"
+          git add state.json
+          git diff --cached --quiet && exit 0
+          git commit -qm "Update state"
+          git pull -q --rebase
+          git push -q
